@@ -1,6 +1,113 @@
 import { test, expect, type Response } from '@playwright/test';
 
 test.describe('Game Listing and Navigation', () => {
+  test('should filter games by category and publisher and support clearing filters', async ({ page }) => {
+    await test.step('Navigate to homepage and ensure filter controls are visible', async () => {
+      await page.goto('/');
+      await expect(page.getByTestId('games-filter-form')).toBeVisible();
+      await expect(page.getByTestId('publisher-filter')).toBeVisible();
+      await expect(page.getByTestId('games-grid')).toBeVisible();
+    });
+
+    let categoryId = '';
+    let publisherId = '';
+
+    await test.step('Capture an existing category and publisher from the first game card', async () => {
+      const firstCard = page.getByTestId('game-card').first();
+      await expect(firstCard).toBeVisible();
+
+      const firstCategoryId = await firstCard.getAttribute('data-game-category-id');
+      const firstPublisherId = await firstCard.getAttribute('data-game-publisher-id');
+
+      expect(firstCategoryId).toBeTruthy();
+      expect(firstPublisherId).toBeTruthy();
+
+      categoryId = firstCategoryId ?? '';
+      publisherId = firstPublisherId ?? '';
+    });
+
+    await test.step('Filter by category and verify URL + visible cards', async () => {
+      await page.getByTestId(`category-filter-${categoryId}`).check();
+
+      await expect.poll(() => {
+        const url = new URL(page.url());
+        return url.searchParams.get('categories');
+      }).toBe(categoryId);
+
+      const visibleCategoryIds = await page
+        .locator('[data-testid="game-card"]:visible')
+        .evaluateAll((cards) =>
+          cards.map((card) => (card as HTMLElement).dataset.gameCategoryId ?? ''),
+        );
+      expect(visibleCategoryIds.length).toBeGreaterThan(0);
+      expect(visibleCategoryIds.every((id) => id === categoryId)).toBeTruthy();
+    });
+
+    await test.step('Add publisher filter and verify combined filtering', async () => {
+      await page.getByTestId('publisher-filter').selectOption(publisherId);
+
+      await expect.poll(() => {
+        const url = new URL(page.url());
+        return url.searchParams.get('publisher');
+      }).toBe(publisherId);
+
+      const visibleCardData = await page
+        .locator('[data-testid="game-card"]:visible')
+        .evaluateAll((cards) =>
+          cards.map((card) => ({
+            category: (card as HTMLElement).dataset.gameCategoryId ?? '',
+            publisher: (card as HTMLElement).dataset.gamePublisherId ?? '',
+          })),
+        );
+
+      expect(visibleCardData.length).toBeGreaterThan(0);
+      expect(visibleCardData.every((card) => card.category === categoryId)).toBeTruthy();
+      expect(visibleCardData.every((card) => card.publisher === publisherId)).toBeTruthy();
+    });
+
+    await test.step('Clear filters and verify URL params are removed', async () => {
+      await page.getByTestId('clear-filters-button').click();
+
+      await expect
+        .poll(() => {
+          const url = new URL(page.url());
+          return `${url.searchParams.get('categories') ?? ''}|${url.searchParams.get('publisher') ?? ''}`;
+        })
+        .toBe('|');
+
+      await expect(page.getByTestId('games-filter-results')).toContainText('Showing');
+    });
+  });
+
+  test('should restore filters from query params on initial page load', async ({ page }) => {
+    await page.goto('/');
+
+    const firstCard = page.getByTestId('game-card').first();
+    await expect(firstCard).toBeVisible();
+
+    const categoryId = await firstCard.getAttribute('data-game-category-id');
+    const publisherId = await firstCard.getAttribute('data-game-publisher-id');
+    expect(categoryId).toBeTruthy();
+    expect(publisherId).toBeTruthy();
+
+    await page.goto(`/?categories=${categoryId}&publisher=${publisherId}`);
+    await expect(page.getByTestId(`category-filter-${categoryId}`)).toBeChecked();
+    await expect(page.getByTestId('publisher-filter')).toHaveValue(publisherId ?? '');
+
+    const visibleCardData = await page
+      .locator('[data-testid="game-card"]:visible')
+      .evaluateAll((cards) =>
+        cards.map((card) => ({
+          category: (card as HTMLElement).dataset.gameCategoryId ?? '',
+          publisher: (card as HTMLElement).dataset.gamePublisherId ?? '',
+        })),
+      );
+
+    expect(visibleCardData.length).toBeGreaterThan(0);
+    expect(visibleCardData.every((card) => card.category === categoryId)).toBeTruthy();
+    expect(visibleCardData.every((card) => card.publisher === publisherId)).toBeTruthy();
+  });
+
   test('should display games with titles on index page', async ({ page }) => {
     await test.step('Navigate to homepage', async () => {
       await page.goto('/');
