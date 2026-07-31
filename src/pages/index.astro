@@ -97,9 +97,8 @@ const publisherFilters = await getGameFilterPublishers(db);
       )}
     </div>
   </div>
-</Layout>
 
-<script>
+  <script>
   const filterForm = document.querySelector('[data-testid="games-filter-form"]');
   const publisherFilter = document.querySelector('[data-testid="publisher-filter"]');
   const categoryFilters = Array.from(
@@ -228,4 +227,5 @@ const publisherFilters = await getGameFilterPublishers(db);
       applyFilters({ syncUrl: false });
     });
   }
-</script>
+  </script>
+</Layout>

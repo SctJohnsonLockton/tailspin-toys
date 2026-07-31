@@ -69,7 +69,11 @@ export async function getAllGames(db: Database): Promise<Game[]> {
 /** Games filtered by one or more categories and an optional publisher, ordered by title. */
 export async function getGamesByFilters(db: Database, filters: GameFilters): Promise<Game[]> {
     const categoryIds = [...new Set((filters.categoryIds ?? []).filter((id) => Number.isInteger(id)))];
-    const publisherId = filters.publisherId ?? null;
+    const rawPublisherId = filters.publisherId;
+    const publisherId =
+        typeof rawPublisherId === 'number' && Number.isInteger(rawPublisherId)
+            ? rawPublisherId
+            : null;
     const query = baseGamesQuery(db);
 
     if (categoryIds.length > 0 && publisherId !== null) {

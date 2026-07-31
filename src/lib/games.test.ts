@@ -137,6 +137,17 @@ describe('games data-access helpers', () => {
         expect(pubOneGames.map((game) => game.title)).toEqual(['Alpha Tactics', 'Zen Puzzle']);
     });
 
+    it('treats invalid publisher values as no publisher filter', async () => {
+        await seedGames(db);
+
+        const allGames = await getAllGames(db);
+        const filtered = await getGamesByFilters(db, {
+            publisherId: Number.NaN,
+        });
+
+        expect(filtered.map((game) => game.id)).toEqual(allGames.map((game) => game.id));
+    });
+
     it('combines category and publisher filters', async () => {
         const fixtures = await seedGames(db);
 
